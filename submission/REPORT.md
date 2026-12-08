@@ -17,17 +17,28 @@ Mỗi dòng gồm 240 bài. Trong 1.200 bài calibration, 860 bài có từ 1 đ
 
 ## 3. Trace và metric train
 
-**CHƯA ĐO** cho cả hai profile vì chưa có log hoặc rollout từ phiên GPU của bài này. Khi có log, cần đối chiếu `frac_reward_zero_std` với dự đoán ở mục 2, đọc `completions/clipped_ratio` để đo tỷ lệ sinh bị cắt, `entropy` để theo dõi độ phân tán token và `clip_ratio/region_mean` để đo tỷ lệ token bị clip khi cập nhật. Mỗi rollout được dùng cho hai lần cập nhật. Sau lần đầu, policy đã đổi nên tỷ số xác suất ở lần thứ hai có thể lệch 1. Cấu hình tại `rlvr/profiles.py`.
+Đã kiểm tra manifest và tái tính trace từ rollout thật trong `results/trace.json`. Cả hai profile hoàn thành 60 bước trên Tesla T4, fp16, Python 3.13.16, torch 2.11.0+cu130 và TRL 1.19.0 (nguồn `results/own/manifest.json`).
 
-## 4. So sánh và quyết định
+| Profile | Bước | Nhóm zero-std | Completion bị cắt | Entropy | Tỷ lệ token bị clip | Correctness |
+|---|---:|---:|---:|---:|---:|---:|
+| GRPO | 1 | 25% | 0% | 0,0953 | 0% | 56,25% |
+| GRPO | 59 | 75% | 0% | 0,0229 | 0% | 96,875% |
+| DAPO | 1 | 0% | 0% | 0,1379 | 0% | 65,625% |
+| DAPO | 59 | 100% | 0% | 0,0060 | 0% | 100% |
 
-| Checkpoint | pass@1 | pass@4 | Greedy accuracy | Tỷ lệ đúng định dạng |
-|---|---|---|---|---|
-| Base | CHƯA ĐO | CHƯA ĐO | CHƯA ĐO | CHƯA ĐO |
-| GRPO | CHƯA ĐO | CHƯA ĐO | CHƯA ĐO | CHƯA ĐO |
-| DAPO | CHƯA ĐO | CHƯA ĐO | CHƯA ĐO | CHƯA ĐO |
+Nguồn gồm các bước 1 và 59 của `results/own/grpo_log.jsonl` và `dapo_log.jsonl`. Bước 1 của từng profile chỉ lấy một batch nên có thể lệch dự đoán ban đầu (42,27% và 2,77%). Đến bước 59, DAPO sinh 12 nhóm qua 3 vòng mà không có nhóm nào có tín hiệu. Reward trung bình lúc này bằng 1,1 gồm correctness 1,0, format 0,1 và phạt độ dài 0. Mỗi rollout được dùng hai lần. Ví dụ DAPO tái sử dụng generation 80 ở bước 60.
 
-Chưa có completion dev để chọn năm ngưỡng trong `ACCEPTANCE.yaml`. Quyết định thay model đang chờ đánh giá. CI và lỗi held-out theo ID cũng **CHƯA ĐO**. Sau khi có dev, khóa protocol và commit trước khi sinh held-out. Bootstrap ghép cặp giữ nguyên họ và tỷ lệ mỗi họ, nên CI chỉ phản ánh các ID thuộc hai họ đã lấy mẫu. So sánh hai profile đo hiệu ứng tổng hợp vì dữ liệu, loss, mask, clip và reward cùng thay đổi.
+## 4. Dev và quyết định nghiệm thu
+
+| Checkpoint | pass@1 | pass@4 | Greedy accuracy | Format |
+|---|---:|---:|---:|---:|
+| Base | 55,469% | 81,25% | 54,375% | 99,375% |
+| GRPO | 99,375% | 100% | 100% | 100% |
+| DAPO | 100% | 100% | 100% | 100% |
+
+Nguồn `results/dev.json`, 160 bài × (4 mẫu + 1 greedy) × 3 checkpoint = 2.400 completion. So với base, cận dưới CI 95% của mức tăng pass@1 là 39,69 điểm phần trăm cho GRPO và 40,16 cho DAPO. Ví dụ lỗi dev là `pack_damage-0300`, base mẫu 0 trả 8971 trong khi đáp án là 9571.
+
+Các ngưỡng ghi trong `ACCEPTANCE.yaml` trước khi chạy held-out. Yêu cầu tăng pass@1 ít nhất 5 điểm phần trăm để có giá trị thực tế và cận dưới CI phải dương để mức tăng có bằng chứng thống kê. Yêu cầu pass@4 không giảm vì cả hai model đã đạt 100% trên dev. Giữ format ít nhất 99%, gần mức base trên dev. Giới hạn mức giảm của từng họ ở 5 điểm phần trăm để mức tăng chung không che mất một họ suy giảm mạnh. Hai họ held-out chưa xuất hiện trên dev, nên chưa đưa ra quyết định thay model.
 
 ## 5. Độ tin cậy của verifier
 
