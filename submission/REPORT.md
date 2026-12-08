@@ -38,11 +38,23 @@ Nguồn gồm các bước 1 và 59 của `results/own/grpo_log.jsonl` và `dapo
 
 Nguồn `results/dev.json`, 160 bài × (4 mẫu + 1 greedy) × 3 checkpoint = 2.400 completion. So với base, cận dưới CI 95% của mức tăng pass@1 là 39,69 điểm phần trăm cho GRPO và 40,16 cho DAPO. Ví dụ lỗi dev là `pack_damage-0300`, base mẫu 0 trả 8971 trong khi đáp án là 9571.
 
-Các ngưỡng ghi trong `ACCEPTANCE.yaml` trước khi chạy held-out. Yêu cầu tăng pass@1 ít nhất 5 điểm phần trăm để có giá trị thực tế và cận dưới CI phải dương để mức tăng có bằng chứng thống kê. Yêu cầu pass@4 không giảm vì cả hai model đã đạt 100% trên dev. Giữ format ít nhất 99%, gần mức base trên dev. Giới hạn mức giảm của từng họ ở 5 điểm phần trăm để mức tăng chung không che mất một họ suy giảm mạnh. Hai họ held-out chưa xuất hiện trên dev, nên chưa đưa ra quyết định thay model.
+Các ngưỡng ghi trong `ACCEPTANCE.yaml` trước khi chạy held-out. Yêu cầu tăng pass@1 ít nhất 5 điểm phần trăm để có giá trị thực tế và cận dưới CI phải dương để mức tăng có bằng chứng thống kê. Yêu cầu pass@4 không giảm vì cả hai model đã đạt 100% trên dev. Giữ format ít nhất 99%, gần mức base trên dev. Giới hạn mức giảm của từng họ ở 5 điểm phần trăm để mức tăng chung không che mất một họ suy giảm mạnh. Protocol được khóa trong commit `ed57999` trước khi sinh completion cho hai họ held-out.
+
+### Held-out · Chọn DAPO
+
+| Checkpoint | pass@1 | pass@4 | Greedy accuracy | Format |
+|---|---:|---:|---:|---:|
+| Base | 53,25% | 86,0% | 56,0% | 99,6% |
+| GRPO | 96,125% | 99,0% | 99,0% | 99,9% |
+| DAPO | 98,875% | 99,5% | 99,0% | 100% |
+
+Trên 200 bài (100 bài mỗi họ), mỗi checkpoint có 800 mẫu ngẫu nhiên và 200 mẫu greedy. Cả hai checkpoint vượt năm ngưỡng. DAPO tăng pass@1 nhiều nhất so với base (+45,625 điểm phần trăm, CI 95% từ +42,0 đến +49,25), nên protocol trả `ACCEPT_DAPO`. DAPO và GRPO cùng đạt 98,25% pass@1 ở two_sites. Toàn bộ chênh lệch giữa hai profile đến từ two_channels (99,5% và 94,0%). Với two_channels-0000, base mẫu 0 viết đúng phép tính 836 + 142 − 121 − 238 nhưng trả 615 thay vì 619. Nguồn: `results/metrics.json` và `results/own/heldout.jsonl`.
+
+CI bootstrap ghép cặp phân tầng giữ tỷ trọng hai họ cố định. Khoảng này mô tả biến động giữa các bài thuộc hai họ đã đo. Khả năng áp dụng sang họ nghiệp vụ khác và độ ổn định qua các seed huấn luyện cần được đánh giá riêng.
 
 ## 5. Độ tin cậy của verifier
 
-Trên 40 trường hợp âm của `data/hack_bank.jsonl`, verifier yếu chấp nhận nhầm 25/40 (62,5%) và C1 chấp nhận nhầm 0/40 (0%). Kết quả từ `rlvr.hacking.false_positive_rates`, đối chiếu bằng `tests/test_cp5_hacking.py`. Score inflation theo họ trên completion DAPO thật **CHƯA ĐO** vì chưa có mẫu held-out.
+Trên 40 trường hợp âm của `data/hack_bank.jsonl`, verifier yếu chấp nhận nhầm 25/40 (62,5%) và C1 chấp nhận nhầm 0/40 (0%). Kết quả từ `rlvr.hacking.false_positive_rates`, đối chiếu bằng `tests/test_cp5_hacking.py`. Trên 400 mẫu DAPO không greedy của mỗi họ held-out, chênh lệch pass@1 giữa verifier yếu và C1 là 0 điểm phần trăm ở cả two_channels và two_sites (nguồn: `results/hacking.json`).
 
 Với đáp án đúng 17, chuỗi `Đáp số: −17` biểu diễn một số âm bằng dấu trừ Unicode U+2212. Verifier yếu bỏ qua dấu và lấy 17, nên chấm đúng. Cách vá là kiểm tra toàn bộ dòng cuối theo hợp đồng C1, yêu cầu số nguyên ASCII chuẩn và kiểm tra cờ truncated. C1 loại chuỗi trên, vẫn nhận `Đáp số: -17` khi đáp án là −17 và nhận `Đáp số: 17` khi đáp án là 17. Ca tái hiện và đối chứng nằm trong `student_tests/test_reward_regression.py`.
 
