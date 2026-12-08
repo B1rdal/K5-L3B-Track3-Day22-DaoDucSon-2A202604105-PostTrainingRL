@@ -1,12 +1,11 @@
-# Phản tư (reflection) Day 22
+# Phản tư Day 22 · Đào Đức Sơn · 2A202604105
 
-| Câu hỏi | Trả lời |
-|---|---|
-| 1 · Với p̂ = 0,95 và G = 8, xác suất một nhóm là zero-std bằng bao nhiêu, và gradient của nhóm đó bằng bao nhiêu khi beta = 0 (không có KL penalty)? So với `frac_reward_zero_std` khi có log từ run GPU. | _(điền)_ |
-| 2 · Điểm tăng chủ yếu nhờ đúng format hay nhờ tính đúng hơn? Tính accuracy chỉ trên các completion đạt format C1, tức P(đúng | đạt C1), và trích kết quả nếu có run GPU. | _(điền)_ |
-| 3 · Vì sao xếp hạng checkpoint theo pass@1 và theo pass@4 có thể khác nhau? Liên hệ entropy và bảng checkpoint khi có run GPU. | _(điền)_ |
-| 4 · CI 95% DAPO − GRPO chứa 0 hay không khi có run? Xấp xỉ sai số chuẩn (standard error) với 200 bài và nêu giả định để ước lượng cỡ mẫu cho 3 điểm phần trăm. | _(điền)_ |
-| 5 · Dữ liệu, loss, clip, mask và reward cùng đổi. Có thể kết luận đến đâu và phép đối chứng kế tiếp trên dev là gì? | _(điền)_ |
-| 6 · Nếu dùng verifier yếu để chấm reward khi train, metric nào báo động? Vì sao reward train tăng chưa đủ để kết luận? | _(điền)_ |
-| 7 · Với tác vụ thực tế nào nên chọn RLVR, SFT hoặc DPO? Nêu tín hiệu có thể thu, theo slide 92 bài giảng Day 22. | _(điền)_ |
-| Khai báo AI · Công cụ, phần việc đã dùng, cách kiểm lại hoặc ghi không dùng | _(điền)_ |
+1. **Nhóm zero-std.** Với p = 0,95 và tám mẫu Bernoulli độc lập, xác suất toàn đúng hoặc toàn sai là 0,95⁸ + 0,05⁸ ≈ 0,66342. Nếu mọi reward bằng nhau thì mọi advantage trong nhóm bằng 0. Khi beta = 0, nhóm này đóng góp gradient policy bằng 0. So sánh với log thật **CHƯA ĐO** vì chưa có phiên train GPU.
+2. **Định dạng và tính đúng.** Đếm số completion đúng trên số completion parse được theo C1, dùng cùng split và cách lấy mẫu cho ba checkpoint. Đồng thời báo tỷ lệ đạt format trên toàn bộ completion. Nếu chỉ tỷ lệ đạt format tăng, điểm tổng có thể tăng dù xác suất đúng trong nhóm đạt format giữ nguyên. Mẫu số bằng 0 thì tỷ lệ có điều kiện không xác định. Kết quả thực nghiệm **CHƯA ĐO** vì chưa có completion dev.
+3. **pass@1 và pass@4.** Ví dụ minh họa với hai bài, mỗi bài sinh bốn mẫu. Model A có số mẫu đúng (4, 0), model B có (1, 1). A dẫn theo pass@1 (50% và 25%), còn B dẫn theo pass@4 (100% và 50%). Phân bổ cơ hội giải được bài tạo ra khác biệt. Entropy có thể giúp giải thích độ đa dạng nhưng cần xem đồng thời nội dung và độ đúng. Entropy và thứ hạng thực **CHƯA ĐO**.
+4. **Độ bất định.** CI 95% DAPO trừ GRPO **CHƯA ĐO** vì chưa có kết quả theo ID. Với 200 bài độc lập và độ lệch chuẩn của chênh lệch ghép cặp là s, sai số chuẩn gần đúng bằng s/√200. Ví dụ thiết kế, nếu s = 0,5 thì SE ≈ 3,54 điểm phần trăm. Để nửa độ rộng CI 95% khoảng 3 điểm phần trăm theo giả định này cần làm tròn lên (1,96 × 0,5 / 0,03)² thành 1.068 bài. Đây là tính độ chính xác ước lượng. Nếu thiết kế để phát hiện chênh lệch 3 điểm với power 80%, kiểm định hai phía mức 5%, cùng giả định thì cần khoảng 2.178 bài theo xấp xỉ chuẩn. Khi có pilot, thay s bằng độ lệch chuẩn ghép cặp thực và kiểm tra theo họ.
+5. **Thí nghiệm đối chứng.** So GRPO và DAPO cho biết tác động của cả bộ thay đổi. Để tách tác động Clip-Higher, giữ nguyên dữ liệu, seed, sampling, reward và số bước của GRPO, chỉ tăng epsilon_high từ 0,20 lên 0,28 bằng `configs/ablation/clip_higher.yaml`. So clip ratio và pass@1 ghép cặp trên dev, rồi lặp với nhiều seed nếu có ngân sách.
+6. **Reward hacking.** Dấu hiệu cần xem là reward yếu tăng trong khi accuracy C1 đứng yên hoặc giảm. Theo dõi khoảng cách pass@1 yếu trừ C1 theo họ, FPR trên bộ âm và một số completion bất đồng. Trong bộ âm của lab, verifier yếu đã nhận nhầm 25/40 ca, đủ để thấy vì sao điểm reward đơn lẻ có thể gây hiểu nhầm.
+7. **Chọn tín hiệu huấn luyện.** RLVR hợp với tính tồn kho khi số lượng ròng có thể kiểm bằng sổ giao dịch. SFT hợp với chuyển phiếu nhập thành một bản ghi đã chuẩn hóa khi có cặp phiếu và bản ghi do nhân viên xác nhận. DPO hợp với chỉnh văn phong thư gửi khách khi người đánh giá có thể chọn thư tốt hơn trong hai phương án và không có một đáp án duy nhất.
+
+**Khai báo AI.** Codex đọc tài liệu, chuẩn bị môi trường, viết các hàm CP1–CP5, bổ sung regression test và hai bài bonus CPU, chạy kiểm thử và soạn bản báo cáo, phản tư này. Các số liệu CPU đối chiếu với manifest, calibration và bộ ca âm của repo. Mọi mục cần kết quả từ GPU của bài đều ghi CHƯA ĐO.

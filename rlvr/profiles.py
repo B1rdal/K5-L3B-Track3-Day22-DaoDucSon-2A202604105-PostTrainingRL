@@ -21,13 +21,19 @@ def build_profile(name: str, out_dir: str, seed: int = 22) -> dict:
       mask_truncated_completions  bool; DAPO loại completion bị cắt khỏi loss
     Tên trường theo GRPOConfig của TRL 1.19.0.
     """
-    # Pseudo-code
-    # 1. Kiểm tra name, out_dir, seed -> ValueError.
-    # 2. config = bản sao các khóa chung trong tests/fixtures/cp3/profile_fields.json
-    # 3. Thêm output_dir, seed, fp16=False, bf16=False.
-    # 4. Thêm bốn khóa riêng theo name (loss_type, epsilon, epsilon_high,
-    #    mask_truncated_completions) theo những gì bạn hiểu về GRPO và DAPO.
-    raise NotImplementedError("TODO CP3: build_profile")
+    if (name not in ("grpo", "dapo") or not isinstance(out_dir, str) or not out_dir
+            or type(seed) is not int or seed < 0):
+        raise ValueError("invalid training profile")
+    return dict(output_dir=out_dir, seed=seed, beta=0.0, learning_rate=2e-5,
+                num_generations=8, num_iterations=2, max_steps=60, logging_steps=1,
+                per_device_train_batch_size=8, gradient_accumulation_steps=4,
+                gradient_checkpointing=True, importance_sampling_level="token",
+                max_completion_length=128, optim="adamw_torch", remove_unused_columns=False,
+                report_to="none", scale_rewards="group", temperature=0.8, top_p=1.0,
+                top_k=0, use_vllm=False, chat_template_kwargs={"enable_thinking": False},
+                fp16=False, bf16=False, loss_type=name, epsilon=0.2,
+                epsilon_high=0.28 if name == "dapo" else 0.2,
+                mask_truncated_completions=name == "dapo")
 
 
 def reward_setup(name: str) -> tuple[list[str], list[float]]:
@@ -39,8 +45,9 @@ def reward_setup(name: str) -> tuple[list[str], list[float]]:
     dài. Trọng số là float, cùng chỉ số với callback, và mọi callback có
     trọng số bằng nhau, 1.0.
     """
-    # Pseudo-code
-    # 1. Kiểm tra name -> ValueError.
-    # 2. names = các callback reward của profile, theo thứ tự trong rlvr/rewards.py
-    # 3. return names, [1.0] * len(names)
-    raise NotImplementedError("TODO CP3: reward_setup")
+    if name not in ("grpo", "dapo"):
+        raise ValueError("unknown training profile")
+    names = ["correctness_reward", "format_reward"]
+    if name == "dapo":
+        names.append("overlong_penalty")
+    return names, [1.0] * len(names)
